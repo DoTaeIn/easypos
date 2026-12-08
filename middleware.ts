@@ -1,30 +1,11 @@
-import { jwtVerify } from 'jose';
 import { NextRequest, NextResponse } from 'next/server';
-
-const SECRET_KEY = new TextEncoder().encode(process.env.JWT_SECRET || 'test'); // Needs to be an encoded Uint8Array
-
-export async function middleware(request: NextRequest) {
-    const token = request.cookies.get('authToken')?.value;
-
-    if (!token) {
-        return NextResponse.redirect(new URL('/login', request.url));
-    }
-
-    try {
-        const { payload } = await jwtVerify(token, SECRET_KEY);
-        if (payload.userid === 'admin') {
-            return NextResponse.next(); // Allow access
-        } else {
-            return NextResponse.redirect(new URL('/unauthorized', request.url)); // Redirect unauthorized users
-        }
-    } catch (error) {
-        // eslint-disable-next-line @typescript-eslint/ban-ts-comment
-        // @ts-expect-error
-        console.error('Token verification failed:', error.message);
-        return NextResponse.redirect(new URL('/login', request.url));
-    }
+export function middleware(req:NextRequest){
+ const p=req.nextUrl.pathname;
+ const publicPaths=['/device','/tablet','/qr','/api/device/pair','/api/customer','/api/customer/events','/login','/api/staff/session'];
+ if(publicPaths.includes(p))return NextResponse.next();
+ // Full authentication and current role checks run in Node at every protected page/API.
+ if(req.cookies.get('easypos_staff')?.value||req.headers.get('authorization')?.startsWith('Basic '))return NextResponse.next();
+ if(!p.startsWith('/api/')&&req.headers.get('accept')?.includes('text/html')){const target=new URL('/login',req.url);target.searchParams.set('next',p+req.nextUrl.search);return NextResponse.redirect(target);}
+ return NextResponse.json({error:'직원 로그인이 필요합니다.'},{status:401,headers:{'Cache-Control':'no-store'}});
 }
-
-export const config = {
-    matcher: ['/admin/:path*'], // Protect all /admin routes
-};
+export const config={matcher:['/((?!_next/static|_next/image|favicon.ico).*)']};

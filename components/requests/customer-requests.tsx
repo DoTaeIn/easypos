@@ -1,0 +1,16 @@
+'use client';
+import { useEffect, useState } from 'react';
+import { State } from '@/app/lib/pos';
+import { RequestDetails } from './request-details';
+import './requests.css';
+type Props={state:State;disabled:boolean;send:(extra:Record<string,unknown>)=>Promise<boolean>};
+export function CustomerRequests({state,disabled,send}:Props){
+ const [id,setId]=useState('');const [kind,setKind]=useState('change');const [quantities,setQuantities]=useState<number[]>([]);const [changeNote,setChangeNote]=useState('');const [message,setMessage]=useState('');const [busy,setBusy]=useState(false);
+ const order=state.orders.find(o=>o.id===id);const signature=order?JSON.stringify({id:order.id,items:order.items,note:order.note}):'';
+ useEffect(()=>{setQuantities(order?.items.map(i=>i.quantity)||[]);setChangeNote(order?.note||'');},[signature]); // eslint-disable-line react-hooks/exhaustive-deps
+ const active=state.serviceRequests.filter(r=>['pending','acknowledged'].includes(r.status));
+ async function submit(extra:Record<string,unknown>){if(busy)return false;setBusy(true);try{return await send(extra);}finally{setBusy(false);}}
+ return <section className="sr-panel"><h3>직원 호출 · 주문 요청</h3><p>변경·취소는 직원 승인 후 반영됩니다. 결제된 주문은 직원에게 별도 안내를 받아 주세요.</p><div className="sr-actions">{['물 리필 부탁드려요','앞접시·가위 주세요','냅킨·물티슈 주세요','직원분 자리로 와주세요'].map(label=><button key={label} type="button" disabled={disabled||busy||active.some(r=>r.kind==='call'&&r.message===label)} onClick={()=>void submit({kind:'call',message:label})}>{label}{active.some(r=>r.kind==='call'&&r.message===label)?' · 요청 중':''}</button>)}</div>
+ <form onSubmit={async e=>{e.preventDefault();if(await submit({kind,id,message,quantities,changeNote})){setMessage('');setId('');}}}><h4>주문 변경·취소 요청</h4><label>대상 주문<select value={id} onChange={e=>setId(e.target.value)} required disabled={disabled||busy}><option value="">주문 선택</option>{state.orders.filter(o=>o.status!=='cancelled').map(o=><option key={o.id} value={o.id}>{new Date(o.createdAt).toLocaleTimeString('ko-KR')} · {o.items.map(i=>`${i.name} ${i.quantity}개`).join(', ')}</option>)}</select></label><label>요청 종류<select value={kind} onChange={e=>setKind(e.target.value)} disabled={disabled||busy}><option value="change">수량 줄이기 · 요청 사항 수정</option><option value="cancel">주문 전체 취소 요청</option></select></label>{order&&kind==='change'&&<><p>수량을 늘리거나 다른 메뉴를 추가하려면 새 주문을 넣어 주세요.</p>{order.items.map((i,n)=><label className="sr-quantity" key={n}>{i.name} (현재 {i.quantity}개)<input type="number" required min={0} max={i.quantity} value={quantities[n]??i.quantity} onChange={e=>setQuantities(q=>q.map((v,index)=>index===n?Number(e.target.value):v))} disabled={disabled||busy}/></label>)}<label>변경할 요청 사항<textarea maxLength={200} value={changeNote} onChange={e=>setChangeNote(e.target.value)} disabled={disabled||busy}/></label></>}<label>변경·취소 사유<textarea required maxLength={200} value={message} onChange={e=>setMessage(e.target.value)} disabled={disabled||busy}/></label><button type="submit" disabled={!order||disabled||busy||active.some(r=>r.orderId===id)}>직원에게 요청 보내기</button></form>
+ <h4>요청 처리 현황</h4>{state.serviceRequests.length===0&&<p>접수한 요청이 없습니다.</p>}{state.serviceRequests.slice().reverse().map(r=><article className="sr-record" key={r.id}><RequestDetails request={r}/></article>)}</section>;
+}

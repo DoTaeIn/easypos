@@ -1,0 +1,15 @@
+.customer-access {
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background: var(--ep-bg, #f4f2ed);
+  color: var(--ep-ink, #1b2420);
+}
+
+.customer-access a {
+  text-decoration: none;
+}
+.ep-design-preview-note{position:fixed;top:0;left:0;right:0;z-index:90;background:var(--ep-forest);color:white;padding:12px 20px;font-size:12px;display:flex;justify-content:center;gap:25px;align-items:center;flex-wrap:wrap}.ep-design-preview-note a{color:#d8ecdf;text-decoration:underline}.ep-customer-preview{padding-top:48px}
